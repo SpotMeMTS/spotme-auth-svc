@@ -1,35 +1,25 @@
-
 app: spotme-auth-svc
-sonar: true
 project: spotme
-
-docker:
-  credsId: spotme-containerregistry
+stack: java
+sonar: true
 
 artifacts:
   - 'target/*.jar'
   - 'imageRef.properties'
   - 'pipeline.properties'
-spinnaker_app: spotme-auth-svc
+
+spinnaker: spotme-auth-svc
 
 environments:
   - name: feature/
     deploy: true
     spinnaker:
-      pipeline: "deploy-dev"
-      parameters:
-        # key: "value"
-        
+      pipeline: deploy-dev
   - name: develop
     deploy: true
     spinnaker:
-      pipeline: "deploy-dev"
-      parameters:
-        # key: "value"        
-
+      pipeline: deploy-dev
   - name: master
     deploy: true
     spinnaker:
-      pipeline: "deploy-prod"
-      parameters:
-      # key: "value"
+      pipeline: deploy-prod
