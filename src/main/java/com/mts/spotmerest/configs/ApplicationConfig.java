@@ -23,7 +23,7 @@ public class ApplicationConfig {
     @Bean
     public UserDetailsService userDetailsService(){
 
-        return username -> userDAO.findUserByUserEmail(username)
+        return username -> userDAO.findByEmail(username)
                 .orElseThrow(()->new UsernameNotFoundException("User not Found via email"));
     }
 

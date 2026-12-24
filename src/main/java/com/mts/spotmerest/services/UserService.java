@@ -1,50 +1,44 @@
 package com.mts.spotmerest.services;
 
 import com.mts.spotmerest.mappers.UserDAO;
-import com.mts.spotmerest.models.User;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.spotme.spring.user.UserAccount;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class UserService {
 
-    @Autowired
     private final UserDAO userDAO;
 
 
-    @Autowired
     public UserService(UserDAO userDAO){
         this.userDAO = userDAO;
     }
 
-    public List<User> getUsers(Authentication auth) throws Exception{
-        List<User> users= new ArrayList<>();
+    public List<UserAccount> getUsers(Authentication auth) {
+        List<UserAccount> users= new ArrayList<>();
         if(hasRole("ADMIN",auth)){
             users = userDAO.findAll();
         }
         return users;
     }
 
-    public Optional<User> getUserByEmail(String usrEmail){
-        return userDAO.findUserByUserEmail(usrEmail);
+    public Optional<UserAccount> getUserByEmail(String usrEmail){
+        return userDAO.findByEmail(usrEmail);
     }
 
-    public Optional<User> getUserByID(Long id){
-        String idS = id.toString();
+    public Optional<UserAccount> getUserByID(UUID id){
         return userDAO.findById(id);
     }
 
     public List<String> getEmails(Authentication auth) throws Exception {
         List<String> emails = new ArrayList<>();
-        List<User> user = getUsers(auth);
+        List<UserAccount> user = getUsers(auth);
         for(int i=0; i<emails.size();i++){
             String temp = user.get(i).getEmail();
             emails.add(temp);
@@ -52,16 +46,16 @@ public class UserService {
         return emails;
     }
 
-    public void addNewUser(User user) {
-        Optional<User> userByUserName= userDAO
-                .findUserByUserName(user.getUsername());
+    public void addNewUser(UserAccount user) {
+        Optional<UserAccount> userByUserName= userDAO
+                .findByUsername(user.getLoginName());
         if(userByUserName.isPresent()){
             throw new IllegalStateException("Email taken");
         }
         userDAO.save(user);
     }
 
-    public void deleteUser(Long id) {
+    public void deleteUser(UUID id) {
      boolean exists =userDAO.existsById(id);
      if(!exists){
          throw new IllegalStateException("User with id "+ id+ "does not exist");
@@ -71,8 +65,8 @@ public class UserService {
      }
 
     public String getEmail(String email) {
-        Optional<User> userByUserEmail= userDAO
-                .findUserByUserEmail(email);
+        Optional<UserAccount> userByUserEmail= userDAO
+                .findByEmail(email);
         if(userByUserEmail.isPresent()){
             System.out.println("Email found");
         }else{
@@ -81,11 +75,8 @@ public class UserService {
         return userByUserEmail.orElseThrow().getEmail();
     }
 
-    public String getPhoneNumber(String email){
-        return getUserByEmail(email).orElseThrow().getPhoneNumber();
-    }
     public String getFirstName(String email){
-        return getUserByEmail(email).orElseThrow().getPhoneNumber();
+        return getUserByEmail(email).orElseThrow().getFirstName();
     }
     public Boolean getStatus(String email){
         return getUserByEmail(email).orElseThrow().isEnabled();

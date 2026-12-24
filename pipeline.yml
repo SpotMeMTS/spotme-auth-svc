@@ -1,7 +1,13 @@
 app: spotme-auth-svc
 project: spotme
-stack: java
+stack: mvn
 sonar: true
+
+maven:
+  credsId: artifactory-global-secrets
+
+docker:
+  credsId: spotme-jcr-creds
 
 artifacts:
   - 'target/*.jar'

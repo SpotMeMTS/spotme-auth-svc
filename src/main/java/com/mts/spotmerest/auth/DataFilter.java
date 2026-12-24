@@ -1,6 +1,6 @@
 package com.mts.spotmerest.auth;
 
-import com.mts.spotmerest.models.User;
+import com.spotme.spring.user.UserAccount;
 import com.mts.spotmerest.services.UserService;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import java.security.Principal;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 @Data
 @Service
@@ -26,9 +27,9 @@ public class DataFilter {
 
 
 
-    public boolean isUser(Principal principal,Long id){
-        Optional<User> out= Optional.empty();
-        Optional<User> requestedUser= userService.getUserByID(id);
+    public boolean isUser(Principal principal, UUID id){
+        Optional<UserAccount> out= Optional.empty();
+        Optional<UserAccount> requestedUser= userService.getUserByID(id);
         String rEmail= requestedUser.orElseThrow().getEmail();
         if(!Objects.equals(rEmail, principal.getName())){
             System.out.println("Not valid");
@@ -40,9 +41,9 @@ public class DataFilter {
         return Objects.equals(rEmail, principal.getName());
     }
 
-    public boolean isUser(Principal principal, UserService userService,Long id){
-        Optional<User> out= Optional.empty();
-        Optional<User> requestedUser= userService.getUserByID(id);
+    public boolean isUser(Principal principal, UserService userService, UUID id){
+        Optional<UserAccount> out= Optional.empty();
+        Optional<UserAccount> requestedUser= userService.getUserByID(id);
         String rEmail= requestedUser.orElseThrow().getEmail();
 
         if(!Objects.equals(rEmail, principal.getName())){
@@ -54,7 +55,7 @@ public class DataFilter {
         return Objects.equals(rEmail, principal.getName());
     }
 
-    public Long getPrincipalId(Principal principal){
+    public UUID getPrincipalId(Principal principal){
         return Objects.requireNonNull(userService).getUserByEmail(principal.getName()).orElseThrow().getId();
     }
 

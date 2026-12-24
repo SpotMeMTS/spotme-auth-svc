@@ -2,16 +2,16 @@ package com.mts.spotmerest.auth;
 
 import com.mts.spotmerest.configs.JwtService;
 import com.mts.spotmerest.mappers.UserDAO;
-import com.mts.spotmerest.models.Role;
-import com.mts.spotmerest.models.User;
+import com.mts.spotmerest.mappers.UserProfileDAO;
+import com.spotme.spring.user.Role;
+import com.spotme.spring.user.UserAccount;
+import com.spotme.spring.user.UserProfile;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -23,61 +23,48 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AuthenticationService {
 
-    @Autowired
     private final UserDAO userDAO;
 
-    @Autowired
+    private final UserProfileDAO userProfileDAO;
+
     private final PasswordEncoder passwordEncoder;
 
-    @Autowired
     private final JwtService jwtService;
 
-    @Autowired
     private final AuthenticationManager authenticationManager;
+
+    @Transactional
     public AuthenticationResponse register(RegisterRequest request) {
-        String jwtToken=null;
-        AuthenticationResponse authenticationResponse= new AuthenticationResponse();
-        int userExists;
-        if(userDAO.findByEmail(request.getEmail()).isPresent()){
-            userExists=1;
-        }else{
-            userExists=0;
-        }
-        var user = User.builder()
-                .firstname(request.getFirstname())
-                .lastname(request.getLastname())
-                .email(request.getEmail())
-                .password(passwordEncoder.encode(request.getPassword()))
-                .role(Role.USER)
-                //.createdAt(getCurrentTime())
-                .build();
-
-        if(userExists==0){
-            userDAO.save(user);
-            Map<String,Object> map = new HashMap<>();
-            map.put("sub",request.getEmail());
-            map.put("first_name",request.getFirstname());
-            map.put("email",request.getEmail());
-            jwtToken = jwtService.generateToken(map,user);
-//            return AuthenticationResponse.builder()
-//                    .token(jwtToken)
-//                    .build();
-            authenticationResponse =AuthenticationResponse.builder()
-                    .access_token(jwtToken)
+        if (userDAO.existsByEmail(request.getEmail())) {
+            return AuthenticationResponse.builder()
+                    .message("Email is already registered")
+                    .code(409L)
                     .build();
-            System.out.println("User Created "+ request.getEmail());
-            authenticationResponse.setCode(200L);
-        }else if(userExists==1){
-
-            authenticationResponse.setMessage("user exists");
-            authenticationResponse.setCode(408L);
-//            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"User does not match request");
-        }else{
-            authenticationResponse.setMessage("User does not match request");
-            authenticationResponse.setCode(407L);
+        }
+        if (userDAO.existsByUsername(request.getUsername())) {
+            return AuthenticationResponse.builder()
+                    .message("Username is already registered")
+                    .code(409L)
+                    .build();
         }
 
-        return authenticationResponse;
+        UserAccount account = userDAO.save(new UserAccount(
+                request.getUsername(),
+                request.getEmail().toLowerCase(),
+                request.getFirstname(),
+                request.getLastname(),
+                passwordEncoder.encode(request.getPassword()),
+                Role.USER
+        ));
+        userProfileDAO.save(UserProfile.forRegistration(
+                account,
+                request.getFirstname() + " " + request.getLastname()
+        ));
+
+        return AuthenticationResponse.builder()
+                .access_token(jwtService.generateToken(claimsFor(account), account))
+                .code(201L)
+                .build();
     }
 
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
@@ -91,15 +78,21 @@ public class AuthenticationService {
             authenticationManager.authenticate(authenticationToken);
         var user = userDAO.findByEmail(request.getEmail())
                 .orElseThrow();
-        System.out.println("Found Email: "+user.getFirstname() );
-        Map<String,Object> map = new HashMap<>();
-        map.put("sub",user.getEmail());
-        map.put("first_name",user.getFirstname());
-        map.put("email",user.getEmail());
-        var jwtToken = jwtService.generateToken(map,user);
+        var jwtToken = jwtService.generateToken(claimsFor(user), user);
         return AuthenticationResponse.builder()
                 .access_token(jwtToken)
                 .build();
+    }
+
+    private Map<String, Object> claimsFor(UserAccount account) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("sub", account.getEmail());
+        claims.put("uuid", account.getId().toString());
+        claims.put("email", account.getEmail());
+        claims.put("roles", account.getAuthorities().stream()
+                .map(authority -> authority.getAuthority())
+                .toList());
+        return claims;
     }
 
     public Date getCurrentTime(){

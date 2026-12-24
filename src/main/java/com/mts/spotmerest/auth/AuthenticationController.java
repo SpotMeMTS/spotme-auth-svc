@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 
 
@@ -17,11 +18,13 @@ public class AuthenticationController {
     private final AuthenticationService service;
     @PostMapping("/register")
     public ResponseEntity<AuthenticationResponse> register(
-            @RequestBody RegisterRequest request
+            @Valid @RequestBody RegisterRequest request
     ){  AuthenticationResponse response = service.register(request);
 
-        if (response.getCode()==200) {
-            return ResponseEntity.ok(response);
+        if (response.getCode()==201) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        } else if (response.getCode()==409) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
         } else {
             return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
         }
